@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10 de agosto • Aniversário do Julio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif}
+a{color:inherit;text-underline-offset:5px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:24px 6vw;font-size:13px}
+h1,h2,p{margin:0}
+p{line-height:1.6}
+
+body{background:#ffedcb;color:#462047}
+header,footer{font-weight:bold;letter-spacing:.06em}
+main{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;padding:5vh 7vw;gap:6vw;min-height:78vh}
+h1{font:normal clamp(54px,7.8vw,135px)/.94 Georgia;letter-spacing:-.07em}
+em{color:#b03524}
+p{font-size:18px;margin:26px 0}
+aside{position:relative;display:grid;place-items:center;aspect-ratio:1;background:repeating-conic-gradient(#fc6639 0 10deg,#ffa542 10deg 20deg);border-radius:50%;transform:rotate(9deg)}
+aside strong{background:#462047;color:#ffedcb;display:grid;place-content:center;text-align:center;width:70%;height:70%;border-radius:50%;font:italic 8vw/.85 Georgia}
+aside small{display:block;font:700 1.2vw Arial;margin-top:14px;letter-spacing:.3em}
+#tempo{display:flex;gap:clamp(10px,2.2vw,32px);margin:32px 0}
+#tempo span{font-size:13px}
+#tempo b{font-size:clamp(25px,3.3vw,60px);display:block;font-variant-numeric:tabular-nums}
+a{background:#462047;color:white;display:inline-block;padding:16px 24px;text-decoration:none;border-radius:30px}
+a:hover{background:#b03524}
+footer{border-top:1px solid #46204740}
+@media(max-width:740px){main{grid-template-columns:1fr;text-align:center;padding:16px 6vw 48px}aside{grid-row:1;width:54vw;margin:auto}aside strong{font-size:12vw}aside small{font-size:10px}#tempo{justify-content:center;gap:6vw}header,footer{font-size:11px}}
+
+</style></head>
+<body>
+<header><span>ANIVERSÁRIO DO JULIO</span><span>10 / 08</span></header>
+<main><section>
+<h1>Agosto tem<br><em>festa!</em></h1>
+<p id="mensagem">Dia 10 de agosto é meu aniversário. Guarde a data para comemorar comigo!</p>
+<div id="tempo" role="timer"></div>
+<a id="agenda" download="aniversario.ics">Salvar no calendário ↓</a>
+</section><aside aria-hidden="true"><strong>10.08<small>JULIO</small></strong></aside></main>
+<footer><span>10 DE AGOSTO</span><span>Convite fictício • Projeto EBAC</span></footer>
+
+<script>
+function atualizar(){
+  const agora = new Date()
+  const hoje = agora.getMonth()===7 && agora.getDate()===10
+  const data = new Date(agora.getFullYear(),7,10)
+  if(!hoje && agora>data) data.setFullYear(data.getFullYear()+1)
+  const ano=data.getFullYear()
+  const segundos=Math.max(0,Math.ceil((data-agora)/1000))
+  const valores=[Math.floor(segundos/86400),Math.floor(segundos/3600)%24,Math.floor(segundos/60)%60,segundos%60]
+  document.querySelector('#tempo').innerHTML=hoje?'É hoje!':valores.map((v,i)=>
+    '<span><b>'+String(v).padStart(2,'0')+'</b>'+['dias','horas','minutos','segundos'][i]+'</span>').join('')
+  const evento=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Julio//Aniversario//PT-BR','BEGIN:VEVENT',
+    'UID:julio-agosto-'+ano+'@example.org','DTSTAMP:'+agora.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
+    'DTSTART;VALUE=DATE:'+ano+'0810','DTEND;VALUE=DATE:'+ano+'0811','SUMMARY:Aniversário do Julio','END:VEVENT','END:VCALENDAR','']
+  document.querySelector('#agenda').href='data:text/calendar;charset=utf-8,'+encodeURIComponent(evento.join('\r\n'))
+}
+atualizar()
+setInterval(atualizar,1000)
+</script></body></html>
