@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Link, Route, Routes, useParams } from 'react-router-dom'
 import { Provider, useDispatch, useSelector } from 'react-redux'
@@ -57,6 +57,13 @@ const Panel = styled.main`
   label {display:block}
   p:last-child {margin-bottom:0}
 `
+const Details = styled.dialog`
+  max-width:540px;width:calc(100% - 32px);border:0;border-radius:10px;
+  background:#fffaf3;color:#4a2624;padding:24px;
+  &::backdrop {background:#241310bb}
+  img {max-height:240px;border-radius:6px}
+  button + button {margin-left:8px}
+`
 const Footer = styled.footer`
   text-align:center;background:#ffe5d7;padding:23px;color:#762d29
 `
@@ -79,6 +86,10 @@ function Menu({data}) {
   const r = data.find(item => String(item.id) === id)
   const dispatch = useDispatch()
   const [prato, setPrato] = useState(null)
+  const modal = useRef(null)
+  useEffect(() => {
+    if (prato && modal.current && !modal.current.open) modal.current.showModal()
+  }, [prato])
   if (!r) return <Panel><h1>Restaurante indisponível</h1><Link to="/">Voltar</Link></Panel>
   return <>
     <Banner><img src={r.capa} alt="" /><div><small>{r.tipo}</small><h1>{r.titulo}</h1></div></Banner>
@@ -87,11 +98,12 @@ function Menu({data}) {
       <small>{brl(item.preco)}</small><p>{item.porcao}</p>
       <button onClick={() => setPrato(item)}>Ver detalhes</button></section>
     </Card>)}</Grid>
-    {prato && <Panel role="region" aria-label="Detalhes do prato">
-      <h2>{prato.nome}</h2><p>{prato.descricao}</p><p>Serve {prato.porcao}</p>
+    {prato && <Details ref={modal} onClose={() => setPrato(null)} aria-labelledby="prato">
+      <img src={prato.foto} alt="" />
+      <h2 id="prato">{prato.nome}</h2><p>{prato.descricao}</p><p>Serve {prato.porcao}</p>
       <button onClick={() => {dispatch(add(prato));setPrato(null)}}>Adicionar · {brl(prato.preco)}</button>
-      <button onClick={() => setPrato(null)}>Fechar</button>
-    </Panel>}
+      <button onClick={() => modal.current.close()}>Fechar</button>
+    </Details>}
   </>
 }
 
@@ -101,6 +113,46 @@ function Cart() {
   const [step, setStep] = useState('cart')
   const [address, setAddress] = useState(null)
   const [receipt, setReceipt] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failure, setFailure] = useState('')
+
+  async function checkout(event) {
+    event.preventDefault()
+    setFailure('')
+    setSending(true)
+    try {
+      const products = items.flatMap(item =>
+        Array.from({length:item.quantity}, () => ({id:item.id, price:item.preco})))
+      const response = await fetch('https://api-ebac.vercel.app/api/efood/checkout', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          products,
+          delivery:{
+            receiver:'Pessoa de Teste',
+            address:{
+              description:'Rua de Teste', city:'Cidade de Teste',
+              zipCode:'01001000', number:1, complement:''
+            }
+          },
+          payment:{card:{
+            name:'Pessoa de Teste', number:'4111111111111111',
+            code:123, expires:{month:12,year:2030}
+          }}
+        })
+      })
+      if (!response.ok) throw Error(response.status)
+      const {orderId} = await response.json()
+      if (!orderId) throw Error('Protocolo ausente')
+      setReceipt(orderId)
+      setStep('done')
+      dispatch(clear())
+    } catch {
+      setFailure('A API não confirmou o pedido de teste. Tente novamente.')
+    } finally {
+      setSending(false)
+    }
+  }
   if (step === 'done') return <Panel><h1>Pedido simulado</h1>
     <p>Protocolo {receipt} para {address.nome}. Nenhum pagamento foi efetuado.</p><Link to="/">Voltar aos restaurantes</Link>
   </Panel>
@@ -124,16 +176,13 @@ function Cart() {
         <label>Complemento<input name="complemento" defaultValue={address?.complemento}/></label>
         <button>Continuar para pagamento</button><button type="button" onClick={() => setStep('cart')}>Voltar ao carrinho</button>
       </form>}
-      {step === 'payment' && <form onSubmit={e => {
-        e.preventDefault()
-        setReceipt(crypto.randomUUID().slice(0,8).toUpperCase())
-        setStep('done')
-        dispatch(clear())
-      }}>
-        <p>Checkout demonstrativo. Use os valores de teste preenchidos.</p>
+      {step === 'payment' && <form onSubmit={checkout}>
+        <p>Checkout demonstrativo. O endereço informado fica no navegador. A API recebe apenas dados fictícios para o exercício.</p>
         <label>Cartão de teste<input name="cartao" readOnly value="4111 1111 1111 1111"/></label>
         <label>Titular de teste<input name="titular" readOnly value="Pessoa de Teste"/></label>
-        <button>Simular pedido</button><button type="button" onClick={() => setStep('delivery')}>Voltar à entrega</button>
+        <button disabled={sending}>{sending ? 'Enviando…' : 'Simular pedido'}</button>
+        <button disabled={sending} type="button" onClick={() => setStep('delivery')}>Voltar à entrega</button>
+        {failure && <p role="alert">{failure}</p>}
       </form>}
     </>}
   </Panel>
