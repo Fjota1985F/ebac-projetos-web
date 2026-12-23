@@ -1,113 +1,116 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, Link, Route, Routes, useParams } from 'react-router-dom'
+import { HashRouter, Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Provider, useDispatch, useSelector } from 'react-redux'
-import styled, { createGlobalStyle } from 'styled-components'
+import {
+  Global, Header, ProfileHeader, Banner, Grid, RestaurantCard, DishCard,
+  Action, ActionLink, Panel, Details, Close, Drawer, Footer
+} from './styles'
+import logo from './assets/logo.png'
+import star from './assets/star.png'
+import closeIcon from './assets/close.png'
+import trash from './assets/lixeira.png'
+import instagram from './assets/instagram.png'
+import facebook from './assets/facebook.png'
+import twitter from './assets/twitter.png'
 import { add, remove, clear, store, total } from './store'
 
 const api = 'https://api-ebac.vercel.app/api/efood/restaurantes'
 const brl = value => value.toLocaleString('pt-BR', {style:'currency',currency:'BRL'})
-const Global = createGlobalStyle`
-  * {box-sizing:border-box}
-  body {margin:0;background:#fff8f1;color:#4a2624;font:16px/1.5 system-ui,sans-serif}
-  h1 {font:normal clamp(36px,7vw,76px)/1.02 Georgia;margin:12px 0}
-  a {color:inherit}
-  button,input {font:inherit}
-  button {border:0;border-radius:5px;cursor:pointer;padding:9px 13px;background:#a83f39;color:white}
-  button:hover {background:#752d2a}
-  input {width:100%;padding:7px;border:1px solid #a5746c;border-radius:5px}
-  img {display:block;width:100%;object-fit:cover}
-`
-const Header = styled.header`
-  padding:18px 6vw;display:flex;justify-content:space-between;align-items:center;
-  gap:20px;background:#ffe5d7;color:#762d29
-`
-const Logo = styled(Link)`
-  border:2px solid #a83f39;color:#8a2926;padding:1px 12px;font:italic 700 30px Georgia;
-  text-decoration:none
-`
-const Hero = styled.section`
-  padding:42px max(6vw,calc((100vw - 1100px)/2));background:#ffe5d7;
-  color:#722d28;text-align:center
-`
-const Banner = styled.div`
-  position:relative;background:#2f1614;color:white;min-height:240px;display:grid;
-  align-items:end;padding:24px 6vw;isolation:isolate;
-  img {position:absolute;inset:0;height:100%;opacity:.43;z-index:-1}
-  h1 {font-size:clamp(38px,7vw,68px)}
-`
-const Grid = styled.main`
-  max-width:1160px;margin:auto;padding:34px 20px;display:grid;gap:24px;
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))
-`
-const Card = styled.article`
-  background:#fffdf8;border:1px solid #e5b8af;overflow:hidden;border-radius:7px;
-  > img {height:200px}
-  section {padding:18px}
-  h2 {font:28px Georgia;margin:0 0 10px}
-  p {margin:10px 0}
-  a {font-weight:700;text-underline-offset:4px}
-  small {font-weight:700;color:#943630}
-`
-const Panel = styled.main`
-  max-width:800px;margin:auto;padding:24px 20px 60px;
-  li {margin-top:14px;display:flex;white-space:normal;justify-content:space-between;align-items:center;gap:12px}
-  ul {padding-left:0}
-  form {display:grid;gap:15px;background:#fff1e4;padding:20px}
-  label {display:block}
-  p:last-child {margin-bottom:0}
-`
-const Details = styled.dialog`
-  max-width:540px;width:calc(100% - 32px);border:0;border-radius:10px;
-  background:#fffaf3;color:#4a2624;padding:24px;
-  &::backdrop {background:#241310bb}
-  img {max-height:240px;border-radius:6px}
-  button + button {margin-left:8px}
-`
-const Footer = styled.footer`
-  text-align:center;background:#ffe5d7;padding:23px;color:#762d29
-`
+function Brand() {
+  return <Link to="/" aria-label="efood — restaurantes">
+    <img src={logo} alt="efood" width="125" height="58" />
+  </Link>
+}
 
 function Home({data}) {
   return <>
-    <Hero><h1>Escolha o restaurante.<br/>Descubra seu próximo prato.</h1></Hero>
-    <Grid>{data.map(r => <Card key={r.id}>
-      <img src={r.capa} alt="" loading="lazy" /><section>
-        <small>{r.tipo} · Avaliação {r.avaliacao}</small>
-        <h2>{r.titulo}</h2><p>{r.descricao}</p>
-        <Link to={'/restaurante/'+r.id}>Ver cardápio</Link>
-      </section>
-    </Card>)}</Grid>
+    <Header>
+      <Brand />
+      <h1>Viva experiências gastronômicas no conforto da sua casa</h1>
+    </Header>
+    <Grid aria-label="Restaurantes">
+      {data.map(restaurant => <RestaurantCard key={restaurant.id}>
+        <img src={restaurant.capa} alt="" loading="lazy" />
+        <aside>
+          {restaurant.destacado && <small>Destaque da semana</small>}
+          <small>{restaurant.tipo}</small>
+        </aside>
+        <section>
+          <header>
+            <h2>{restaurant.titulo}</h2>
+            <span aria-label={`Avaliação ${restaurant.avaliacao}`}>
+              {restaurant.avaliacao} <img src={star} alt="" width="21" height="21" />
+            </span>
+          </header>
+          <p>{restaurant.descricao}</p>
+          <ActionLink to={`/restaurante/${restaurant.id}`} aria-label={`Saiba mais sobre ${restaurant.titulo}`}>
+            Saiba mais
+          </ActionLink>
+        </section>
+      </RestaurantCard>)}
+    </Grid>
   </>
 }
 
-function Menu({data}) {
+function Menu({data, count}) {
   const { id } = useParams()
-  const r = data.find(item => String(item.id) === id)
+  const restaurant = data.find(item => String(item.id) === id)
   const dispatch = useDispatch()
-  const [prato, setPrato] = useState(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [dish, setDish] = useState(null)
   const modal = useRef(null)
   useEffect(() => {
-    if (prato && modal.current && !modal.current.open) modal.current.showModal()
-  }, [prato])
-  if (!r) return <Panel><h1>Restaurante indisponível</h1><Link to="/">Voltar</Link></Panel>
+    if (dish && modal.current && !modal.current.open) modal.current.showModal()
+  }, [dish])
+  if (!restaurant) return <Panel><h1>Restaurante indisponível</h1><Link to="/">Voltar</Link></Panel>
+
   return <>
-    <Banner><img src={r.capa} alt="" /><div><small>{r.tipo}</small><h1>{r.titulo}</h1></div></Banner>
-    <Grid>{r.cardapio.map(item => <Card key={item.id}>
-      <img src={item.foto} alt="" loading="lazy"/><section><h2>{item.nome}</h2>
-      <small>{brl(item.preco)}</small><p>{item.porcao}</p>
-      <button onClick={() => setPrato(item)}>Ver detalhes</button></section>
-    </Card>)}</Grid>
-    {prato && <Details ref={modal} onClose={() => setPrato(null)} aria-labelledby="prato">
-      <img src={prato.foto} alt="" />
-      <h2 id="prato">{prato.nome}</h2><p>{prato.descricao}</p><p>Serve {prato.porcao}</p>
-      <button onClick={() => {dispatch(add(prato));setPrato(null)}}>Adicionar · {brl(prato.preco)}</button>
-      <button onClick={() => modal.current.close()}>Fechar</button>
+    <ProfileHeader>
+      <div>
+        <Link to="/">Restaurantes</Link>
+        <Brand />
+        <Link to="/carrinho" state={{background: location}}>{count} {count === 1 ? 'produto' : 'produtos'} no carrinho</Link>
+      </div>
+    </ProfileHeader>
+    <Banner><img src={restaurant.capa} alt="" /><div><p>{restaurant.tipo}</p><h1>{restaurant.titulo}</h1></div></Banner>
+    <Grid $menu aria-label="Cardápio">
+      {restaurant.cardapio.map(item => <DishCard key={item.id}>
+        <img src={item.foto} alt="" loading="lazy" />
+        <h2>{item.nome}</h2>
+        <p>{item.descricao}</p>
+        <Action onClick={() => setDish(item)}>Mais detalhes</Action>
+      </DishCard>)}
+    </Grid>
+    {dish && <Details ref={modal} onClose={() => setDish(null)} aria-labelledby="prato">
+      <Close type="button" onClick={() => modal.current.close()} aria-label="Fechar detalhes">
+        <img src={closeIcon} alt="" width="16" height="16" />
+      </Close>
+      <div>
+        <img className="dish" src={dish.foto} alt="" />
+        <section>
+          <h2 id="prato">{dish.nome}</h2>
+          <p>{dish.descricao}</p>
+          <p>Serve {dish.porcao}</p>
+          <Action onClick={() => {
+            dispatch(add(dish))
+            modal.current.close()
+            navigate('/carrinho', {state: {background: location}})
+          }}>Adicionar ao carrinho · {brl(dish.preco)}</Action>
+        </section>
+      </div>
     </Details>}
   </>
 }
 
-function Cart() {
+function Cart({returnTo}) {
+  const dialog = useRef(null)
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!dialog.current.open) dialog.current.showModal()
+  }, [])
+  const close = () => navigate(returnTo, {replace: true})
   const items = useSelector(s => s.cart)
   const dispatch = useDispatch()
   const [step, setStep] = useState('cart')
@@ -153,42 +156,66 @@ function Cart() {
       setSending(false)
     }
   }
-  if (step === 'done') return <Panel><h1>Pedido simulado</h1>
-    <p>Protocolo {receipt} para {address.nome}. Nenhum pagamento foi efetuado.</p><Link to="/">Voltar aos restaurantes</Link>
-  </Panel>
-  return <Panel>
-    <h1>{step === 'cart' ? 'Seu carrinho' : step === 'delivery' ? 'Entrega' : 'Pagamento de teste'}</h1>
-    {!items.length ? <p>O carrinho está vazio. <Link to="/">Ver restaurantes</Link></p> : <>
+  return <Drawer ref={dialog} onClose={close} aria-labelledby="checkout-title">
+    <Close type="button" onClick={() => dialog.current.close()} aria-label="Fechar carrinho">
+      <img src={closeIcon} alt="" width="16" height="16" />
+    </Close>
+    <h1 id="checkout-title">
+      {{cart: 'Seu carrinho', delivery: 'Entrega', payment: 'Pagamento de teste', done: 'Pedido realizado'}[step]}
+    </h1>
+    {step === 'done' ? <>
+      <p>Protocolo {receipt} para {address.nome}. Nenhum pagamento foi efetuado.</p>
+      <ActionLink to="/">Voltar aos restaurantes</ActionLink>
+    </> : !items.length ? <p>O carrinho está vazio.</p> : <>
       {step === 'cart' && <ul>{items.map(item => <li key={item.id}>
-        <span>{item.quantity} × {item.nome} · {brl(item.quantity * item.preco)}</span>
-        <button onClick={() => dispatch(remove(item.id))}>Remover {item.nome}</button>
+        <img src={item.foto} alt="" />
+        <section><h2>{item.nome}</h2><p>{item.quantity} × {brl(item.preco)}</p></section>
+        <Close type="button" onClick={() => dispatch(remove(item.id))} aria-label={`Remover ${item.nome}`}>
+          <img src={trash} alt="" width="16" height="16" />
+        </Close>
       </li>)}</ul>}
-      <p><strong>Total {brl(total(items))}</strong></p>
-      {step === 'cart' && <button onClick={() => setStep('delivery')}>Continuar para entrega</button>}
+      <p><strong>Valor total {brl(total(items))}</strong></p>
+      {step === 'cart' && <Action onClick={() => setStep('delivery')}>Continuar com a entrega</Action>}
       {step === 'delivery' && <form onSubmit={e => {
         e.preventDefault()
         setAddress(Object.fromEntries(new FormData(e.currentTarget)))
         setStep('payment')
       }}>
-        {Object.entries({nome:'Nome de quem recebe', endereco:'Endereço', cidade:'Cidade', cep:'CEP', numero:'Número'}).map(([key,label]) =>
+        {Object.entries({nome:'Quem irá receber', endereco:'Endereço', cidade:'Cidade', cep:'CEP', numero:'Número'}).map(([key,label]) =>
           <label key={key}>{label}<input required name={key} defaultValue={address?.[key]} pattern={key === 'cep' ? '[0-9]{5}-?[0-9]{3}' : undefined}/></label>
         )}
-        <label>Complemento<input name="complemento" defaultValue={address?.complemento}/></label>
-        <button>Continuar para pagamento</button><button type="button" onClick={() => setStep('cart')}>Voltar ao carrinho</button>
+        <label>Complemento (opcional)<input name="complemento" defaultValue={address?.complemento}/></label>
+        <Action type="submit">Continuar com o pagamento</Action>
+        <Action type="button" onClick={() => setStep('cart')}>Voltar para o carrinho</Action>
       </form>}
       {step === 'payment' && <form onSubmit={checkout}>
         <p>Checkout demonstrativo. O endereço informado fica no navegador. A API recebe apenas dados fictícios para o exercício.</p>
         <label>Cartão de teste<input name="cartao" readOnly value="4111 1111 1111 1111"/></label>
         <label>Titular de teste<input name="titular" readOnly value="Pessoa de Teste"/></label>
-        <button disabled={sending}>{sending ? 'Enviando…' : 'Simular pedido'}</button>
-        <button disabled={sending} type="button" onClick={() => setStep('delivery')}>Voltar à entrega</button>
+        <Action type="submit" disabled={sending}>{sending ? 'Enviando…' : 'Simular pedido'}</Action>
+        <Action disabled={sending} type="button" onClick={() => setStep('delivery')}>Voltar para a entrega</Action>
         {failure && <p role="alert">{failure}</p>}
       </form>}
     </>}
-  </Panel>
+  </Drawer>
+}
+
+function SiteFooter() {
+  return <Footer>
+    <Brand />
+    <div aria-hidden="true">
+      <img src={instagram} alt="" width="24" height="24" />
+      <img src={facebook} alt="" width="24" height="24" />
+      <img src={twitter} alt="" width="24" height="24" />
+    </div>
+    <p>A efood é uma plataforma para divulgação de estabelecimentos. A responsabilidade pela entrega e pela qualidade dos produtos é do estabelecimento escolhido.</p>
+  </Footer>
 }
 
 function App() {
+  const location = useLocation()
+  const cartOpen = location.pathname === '/carrinho'
+  const background = cartOpen ? (location.state?.background ?? '/') : location
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -202,13 +229,16 @@ function App() {
     }).then(setData).catch(e => { if (e.name !== 'AbortError') setError(true) })
     return () => controller.abort()
   }, [attempt])
-  return <><Global/><Header><Logo to="/" aria-label="efood — restaurantes">efood</Logo><Link to="/carrinho">Carrinho ({count})</Link></Header>
-    <Routes>
-      <Route path="/carrinho" element={<Cart/>}/>
-      <Route path="*" element={error ? <Panel><p role="alert">O catálogo não respondeu.</p><button onClick={() => setAttempt(i => i+1)}>Tentar novamente</button></Panel>
-        : !data ? <Panel role="status">Carregando restaurantes…</Panel>
-        : <Routes><Route path="/" element={<Home data={data}/>}/><Route path="/restaurante/:id" element={<Menu data={data}/>}/></Routes>}/>
-    </Routes><Footer>efood · Projeto de estudo da EBAC</Footer>
+  return <>
+    <Global />
+    {error ? <Panel><p role="alert">O catálogo não respondeu.</p><Action onClick={() => setAttempt(i => i + 1)}>Tentar novamente</Action></Panel>
+      : !data ? <Panel role="status">Carregando restaurantes…</Panel>
+      : <Routes location={background}>
+        <Route path="/" element={<Home data={data} />} />
+        <Route path="/restaurante/:id" element={<Menu data={data} count={count} />} />
+      </Routes>}
+    <SiteFooter />
+    {cartOpen && <Cart returnTo={typeof background === 'string' ? background : background.pathname} />}
   </>
 }
 
